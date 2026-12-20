@@ -36,63 +36,163 @@
   </nav>
 </header>
 <main class="wrap page" style="max-width:74rem">
-  <p class="eyebrow">Служебное</p>
-  <h1>Отчёт по броням</h1>
-  <p>Заявки с этого устройства и те, что вы вставите из сообщения гостя. Старые брони с сервера Beget сюда не подтягиваются — тот сервер не отвечает.</p>
   <div class="bk-row">
-    <label class="bk-field">День<input id="rep-date" type="date"></label>
-    <p id="rep-sum" class="muted" style="align-self:end"></p>
+    <div>
+      <p class="eyebrow">Рабочий раздел</p>
+      <h1>Отчёты</h1>
+    </div>
+    <nav aria-label="Отчёты" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn btn-brand" id="tab-day">Смена</button>
+      <button type="button" class="btn btn-line" id="tab-src">Источники</button>
+    </nav>
   </div>
-  <div id="rep-list" class="bk-card"></div>
-  <div class="bk-card">
-    <h2>Вставить заявку из сообщения</h2>
-    <textarea id="rep-paste" rows="6" placeholder="Бронь «Марфа»&#10;Дата: 2026-12-21&#10;Когда: ..., 18:00&#10;Гости: 2&#10;Стол: №3&#10;Имя: Анна&#10;Телефон: +7…"></textarea>
-    <button type="button" class="btn btn-brand" id="rep-add" style="justify-self:start">Добавить в отчёт</button>
-    <p id="rep-err" class="bk-error" hidden></p>
-  </div>
+
+  <section id="view-day" style="display:grid;gap:16px">
+    <div class="bk-row">
+      <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+        <button type="button" class="btn btn-line" id="rep-prev" aria-label="Предыдущий день">←</button>
+        <label class="bk-field">День<input id="rep-date" type="date"></label>
+        <button type="button" class="btn btn-line" id="rep-next" aria-label="Следующий день">→</button>
+      </div>
+      <button type="button" class="btn btn-line" id="rep-print">Печать</button>
+    </div>
+    <p id="rep-sum" class="muted" style="margin:0"></p>
+    <div id="rep-list" class="bk-card"></div>
+    <div class="bk-card" id="rep-import">
+      <h2>Вставить заявку из сообщения</h2>
+      <textarea id="rep-paste" rows="6" placeholder="Бронь «Марфа»"></textarea>
+      <button type="button" class="btn btn-brand" id="rep-add" style="justify-self:start">Добавить в отчёт</button>
+      <p id="rep-err" class="bk-error" hidden></p>
+    </div>
+  </section>
+
+  <section id="view-src" hidden style="display:none;gap:16px">
+    <div class="bk-row">
+      <p style="margin:0">Заходы и заявки по площадкам. Только общие числа за день, без имён и телефонов.</p>
+      <nav aria-label="Период" style="display:flex;gap:8px">
+        <button type="button" class="btn btn-brand" data-span="7">7 дней</button>
+        <button type="button" class="btn btn-line" data-span="30">30 дней</button>
+        <button type="button" class="btn btn-line" data-span="0">Всё</button>
+      </nav>
+    </div>
+    <div id="src-list" class="bk-card"></div>
+    <p class="bk-small muted">Числа копятся в этом браузере. Сводка со старого сервера недоступна.</p>
+  </section>
 </main>
+<style>
+@media print {
+  .top, .foot, #rep-import, #tab-day, #tab-src, #rep-print, #rep-prev, #rep-next { display: none !important; }
+  select { border: 0; background: transparent; }
+}
+</style>
 <script>
 (function () {
   const KEY = 'marfa-bookings';
+  const STATS = 'marfa-stats';
   const STATUSES = [['pending','ждёт'],['confirmed','подтверждена'],['arrived','пришли'],['cancelled','отмена'],['noshow','не пришли'],['declined','отклонена']];
+  const NAMES = { direct:'Прямой заход', vk:'ВКонтакте', vkontakte:'ВКонтакте', telegram:'Telegram', tg:'Telegram', yandex:'Яндекс', ya:'Яндекс', yandex_maps:'Яндекс Карты', maps:'Яндекс Карты', google:'Google', '2gis':'2ГИС', gis:'2ГИС', instagram:'Instagram', inst:'Instagram' };
   const $ = (id) => document.getElementById(id);
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
   const write = (rows) => localStorage.setItem(KEY, JSON.stringify(rows));
+  const readStats = () => { try { return JSON.parse(localStorage.getItem(STATS) || '{}'); } catch (e) { return {}; } };
   function today() {
-    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    return p;
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   }
-  $('rep-date').value = today();
-  function field(text, label) {
-    const m = text.match(new RegExp(label + ':\\s*(.+)', 'i'));
+  function shift(iso, days) {
+    const d = new Date(iso + 'T12:00');
+    d.setDate(d.getDate() + days);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return c === '&' ? '&' + 'amp;' : c === '<' ? '&' + 'lt;' : c === '>' ? '&' + 'gt;' : '&' + 'quot;';
+    });
+  }
+  function label(key) { return NAMES[key] || key; }
+  function field(text, name) {
+    const m = text.match(new RegExp(name + ':\\s*(.+)', 'i'));
     return m ? m[1].trim() : '';
   }
-  function draw() {
+  $('rep-date').value = today();
+
+  function drawDay() {
     const day = $('rep-date').value;
-    const rows = read().filter((b) => b.date === day).sort((a, b) => a.time.localeCompare(b.time));
-    const active = rows.filter((b) => !['cancelled','declined'].includes(b.status));
+    const rows = read().filter((b) => b.date === day).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+    const active = rows.filter((b) => !['cancelled', 'declined'].includes(b.status));
     const guests = active.reduce((s, b) => s + (+b.guests || 0), 0);
-    $('rep-sum').textContent = rows.length ? (active.length + ' актуальных · ' + guests + ' гостей') : 'На этот день пусто';
+    const count = (st) => rows.filter((b) => b.status === st).length;
+    $('rep-sum').textContent = rows.length
+      ? (active.length + ' актуальных · ' + guests + ' гостей · ждут ' + count('pending') + ' · подтверждены ' + count('confirmed') + ' · пришли ' + count('arrived'))
+      : 'На этот день пусто';
     const box = $('rep-list');
     box.replaceChildren();
-    if (!rows.length) { box.innerHTML = '<p class="muted">Пока нет броней. Вставьте сообщение гостя ниже или примите заявку на странице брони с этого же устройства.</p>'; return; }
+    if (!rows.length) {
+      box.innerHTML = '<p class="muted">Пока нет броней. Вставьте сообщение гостя ниже — или примите заявку на странице брони в этом же браузере.</p>';
+      return;
+    }
     rows.forEach((b) => {
       const row = document.createElement('div');
       row.className = 'bk-row';
       row.style.borderBottom = '1px solid var(--line)';
       row.style.paddingBottom = '12px';
-      const sel = '<select data-id="' + b.id + '" aria-label="Статус">' + STATUSES.map(([v, n]) => '<option value="' + v + '"' + (b.status === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
-      row.innerHTML = '<div><b>' + b.time + '</b> · ' + b.guests + ' гост. · стол ' + (b.table ? '№' + b.table : 'любой') + '<p class="muted">' + escapeHtml(b.name || '') + ' · ' + escapeHtml(b.phone || '') + (b.comment ? ' · ' + escapeHtml(b.comment) : '') + '</p></div>' + sel;
+      const sel = '<select data-id="' + esc(b.id) + '" aria-label="Статус">' + STATUSES.map(([v, n]) => '<option value="' + v + '"' + (b.status === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+      row.innerHTML = '<div><b>' + esc(b.time) + '</b> · ' + esc(b.guests) + ' гост. · стол ' + (b.table ? '№' + esc(b.table) : 'любой')
+        + ' <span class="bk-pill st-' + esc(b.status || 'pending') + '">' + esc((STATUSES.find((x) => x[0] === b.status) || ['',''])[1]) + '</span>'
+        + '<p class="muted">' + esc(b.name) + ' · ' + esc(b.phone) + (b.comment ? ' · ' + esc(b.comment) : '') + ' · ' + esc(label(b.source || 'direct')) + '</p></div>' + sel;
       box.appendChild(row);
     });
     box.querySelectorAll('select').forEach((s) => s.addEventListener('change', () => {
       const rows = read();
       const item = rows.find((x) => x.id === s.dataset.id);
-      if (item) { item.status = s.value; write(rows); draw(); }
+      if (item) { item.status = s.value; write(rows); drawDay(); }
     }));
   }
-  function escapeHtml(s) { return s.replace(/[&<>"]/g, (c) => ({'&':'&','<':'<','>':'>','"':'"'}[c])); }
-  $('rep-date').addEventListener('change', draw);
+
+  let span = 7;
+  function drawSrc() {
+    const stats = readStats();
+    const days = Object.keys(stats).sort();
+    const from = span ? shift(today(), 1 - span) : '';
+    const totals = {};
+    days.forEach((day) => {
+      if (from && day < from) return;
+      Object.entries(stats[day] || {}).forEach(([k, v]) => {
+        const cell = totals[k] || (totals[k] = { visits: 0, bookings: 0 });
+        cell.visits += +v.visits || 0;
+        cell.bookings += +v.bookings || 0;
+      });
+    });
+    const box = $('src-list');
+    const keys = Object.keys(totals).sort((a, b) => (totals[b].visits + totals[b].bookings) - (totals[a].visits + totals[a].bookings));
+    if (!keys.length) {
+      box.innerHTML = '<p class="muted">Пока пусто. Заход с меткой площадки и новая заявка появятся здесь.</p>';
+      return;
+    }
+    const head = '<div class="bk-row" style="font-size:13.5px;color:var(--muted)"><span>Площадка</span><span>Заходы</span><span>Заявки</span></div>';
+    box.innerHTML = head + keys.map((k) => '<div class="bk-row" style="border-top:1px solid var(--line);padding-top:10px"><b>' + esc(label(k)) + '</b><span>' + totals[k].visits + '</span><span>' + totals[k].bookings + '</span></div>').join('');
+  }
+
+  function show(which) {
+    const day = which === 'day';
+    $('view-day').hidden = !day;
+    $('view-day').style.display = day ? 'grid' : 'none';
+    $('view-src').hidden = day;
+    $('view-src').style.display = day ? 'none' : 'grid';
+    $('tab-day').className = 'btn ' + (day ? 'btn-brand' : 'btn-line');
+    $('tab-src').className = 'btn ' + (day ? 'btn-line' : 'btn-brand');
+    if (!day) drawSrc();
+  }
+  $('tab-day').addEventListener('click', () => { history.replaceState(null, '', '/k/'); show('day'); });
+  $('tab-src').addEventListener('click', () => { history.replaceState(null, '', '/k/#istochniki'); show('src'); });
+  document.querySelectorAll('[data-span]').forEach((b) => b.addEventListener('click', () => {
+    span = +b.dataset.span;
+    document.querySelectorAll('[data-span]').forEach((x) => { x.className = 'btn ' + (x === b ? 'btn-brand' : 'btn-line'); });
+    drawSrc();
+  }));
+  $('rep-date').addEventListener('change', drawDay);
+  $('rep-prev').addEventListener('click', () => { $('rep-date').value = shift($('rep-date').value, -1); drawDay(); });
+  $('rep-next').addEventListener('click', () => { $('rep-date').value = shift($('rep-date').value, 1); drawDay(); });
+  $('rep-print').addEventListener('click', () => window.print());
   $('rep-add').addEventListener('click', () => {
     const text = $('rep-paste').value.trim();
     const err = $('rep-err');
@@ -104,19 +204,28 @@
     const table = (field(text, 'Стол').match(/\d+/) || [])[0] || '';
     const name = field(text, 'Имя');
     const phone = field(text, 'Телефон');
+    const source = (field(text, 'Источник') || 'direct').toLowerCase();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !time || !guests || !name || !phone) {
       err.textContent = 'В сообщении нужны дата ГГГГ-ММ-ДД, время, гости, имя и телефон.';
       err.hidden = false;
       return;
     }
     const rows = read();
-    rows.push({ id: Date.now().toString(36), date, time: time.padStart(5, '0'), guests: +guests, table_id: table, table, name, phone, comment: field(text, 'Комментарий'), status: 'pending', created: new Date().toISOString() });
+    rows.push({ id: Date.now().toString(36), date, time: time.padStart(5, '0'), guests: +guests, table_id: table, table, name, phone, comment: field(text, 'Комментарий'), source, status: 'pending', created: new Date().toISOString() });
     write(rows);
+    try {
+      const stats = readStats();
+      const bucket = stats[date] || (stats[date] = {});
+      const cell = bucket[source] || (bucket[source] = { visits: 0, bookings: 0 });
+      cell.bookings += 1;
+      localStorage.setItem(STATS, JSON.stringify(stats));
+    } catch (e) {}
     $('rep-paste').value = '';
     $('rep-date').value = date;
-    draw();
+    drawDay();
   });
-  draw();
+  drawDay();
+  show(location.hash === '#istochniki' ? 'src' : 'day');
 })();
 </script>
 <script>

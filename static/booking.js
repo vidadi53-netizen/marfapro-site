@@ -74,6 +74,22 @@
     return { duration: DURATION, tables: TABLES, slots };
   }
 
+  function platformName() {
+    const q = new URLSearchParams(location.search);
+    let utm = null;
+    try { utm = JSON.parse(sessionStorage.getItem('marfa-utm') || 'null'); } catch (e) {}
+    const src = q.get('src') || '';
+    return ((q.get('utm_source') || (utm && utm.utm_source) || (src && src !== 'direct' ? src : '') || 'direct') + '').toLowerCase();
+  }
+  function bumpBooking(platform) {
+    try {
+      const stats = JSON.parse(localStorage.getItem('marfa-stats') || '{}');
+      const bucket = stats[st.date] || (stats[st.date] = {});
+      const cell = bucket[platform] || (bucket[platform] = { visits: 0, bookings: 0 });
+      cell.bookings += 1;
+      localStorage.setItem('marfa-stats', JSON.stringify(stats));
+    } catch (e) {}
+  }
   function messageText(body, tableName) {
     const when = new Date(body.date + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
     return [
@@ -84,6 +100,7 @@
       'Стол: ' + (tableName ? '№' + tableName : 'любой свободный'),
       'Имя: ' + body.name,
       'Телефон: ' + body.phone,
+      'Источник: ' + (body.source || 'direct'),
       body.comment ? 'Комментарий: ' + body.comment : '',
     ].filter(Boolean).join('\n');
   }
@@ -211,10 +228,13 @@
       if (miss) { err.textContent = miss; err.hidden = false; return; }
     }
     if (body.website) { form.hidden = true; $('done').hidden = false; return; }
+    const source = platformName();
+    body.source = source;
     const table = st.data.tables.find((x) => x.id === st.table);
     const text = messageText(body, table && table.name);
-    const row = { id: Date.now().toString(36), date: body.date, time: body.time, guests: body.guests, table_id: body.table_id, table: table ? table.name : '', name: body.name, phone: body.phone, comment: body.comment || '', status: 'pending', created: new Date().toISOString() };
+    const row = { id: Date.now().toString(36), date: body.date, time: body.time, guests: body.guests, table_id: body.table_id, table: table ? table.name : '', name: body.name, phone: body.phone, comment: body.comment || '', source, status: 'pending', created: new Date().toISOString() };
     const rows = readStore(); rows.push(row); writeStore(rows);
+    bumpBooking(source);
     const when = new Date(body.date + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + body.time;
     form.hidden = true;
     $('done').hidden = false;
