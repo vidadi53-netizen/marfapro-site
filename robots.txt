@@ -2,3 +2,12 @@ User-agent: *
 Disallow: /admin/
 Disallow: /k/
 Sitemap: https://marfapro.ru/sitemap.xml
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
