@@ -279,6 +279,8 @@ p { margin: 0; }
 .faq details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 18px; }
 .faq summary { cursor: pointer; padding: 12px 0; font-weight: 600; font-size: 17px; list-style-position: outside; }
 .faq details p { padding: 0 0 14px; color: var(--muted); max-width: 60ch; }
+.page figure { margin: 0; border-radius: var(--r); overflow: hidden; }
+.page figure img { width: 100%; height: auto; max-height: 28rem; object-fit: cover; aspect-ratio: 4 / 5; }
 
 /* Плашка согласия на Яндекс Метрику */
 .consent-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--surface); border-top: 1px solid var(--line);
