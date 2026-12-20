@@ -485,6 +485,19 @@
     } catch (e) {}
     const p = new URLSearchParams(tags || {});
     if (src) p.set('src', src);
+    try {
+      const platform = ((tags && tags.utm_source) || (src && src !== 'direct' ? src : 'direct')).toLowerCase();
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const seen = 'marfa-seen-' + day + '-' + platform;
+      if (!sessionStorage.getItem(seen)) {
+        sessionStorage.setItem(seen, '1');
+        const stats = JSON.parse(localStorage.getItem('marfa-stats') || '{}');
+        const bucket = stats[day] || (stats[day] = {});
+        const cell = bucket[platform] || (bucket[platform] = { visits: 0, bookings: 0 });
+        cell.visits += 1;
+        localStorage.setItem('marfa-stats', JSON.stringify(stats));
+      }
+    } catch (e2) {}
     if (![...p].length) return;
     document.querySelectorAll('a[href="/booking/"]').forEach(a => { a.href = '/booking?' + p; });
   })();
