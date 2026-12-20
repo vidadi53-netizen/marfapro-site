@@ -1,0 +1,24 @@
+name: Hourly report
+on:
+  schedule:
+    - cron: "0 9-21 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: bot/runtime
+          key: marfa-bot-${{ github.run_id }}
+          restore-keys: marfa-bot-
+      - name: Send the hour report
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MARFA_STATE_DIR: bot/runtime
+          MARFA_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+        run: python3 bot/marfa_bot.py --once

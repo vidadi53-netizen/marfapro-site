@@ -24,6 +24,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
+STATE = Path(os.environ.get("MARFA_STATE_DIR", ROOT))
 API = "https://api.telegram.org/bot{token}/{method}"
 MSK = ZoneInfo("Europe/Moscow")
 # Отчёт за предыдущий час: в 12:00 за 11:00–12:00, в полночь за 23:00–00:00.
@@ -69,6 +70,7 @@ def load_json(path, default):
 
 
 def save_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -110,7 +112,7 @@ def register(chats, chat_id):
     key = str(chat_id)
     if key not in chats:
         chats[key] = {"since": datetime.now(MSK).isoformat(timespec="minutes")}
-        save_json(ROOT / "chats.json", chats)
+        save_json(STATE / "chats.json", chats)
 
 
 def handle(token, update, chats):
@@ -124,7 +126,7 @@ def handle(token, update, chats):
             send(token, chat_id, "Бот в чате. Отчёт приходит в начале каждого часа с 12:00 до 00:00 по Москве. /report — прислать сейчас.")
         elif status in ("left", "kicked"):
             chats.pop(str(chat_id), None)
-            save_json(ROOT / "chats.json", chats)
+            save_json(STATE / "chats.json", chats)
         return
 
     chat = message.get("chat") or {}
@@ -139,7 +141,7 @@ def handle(token, update, chats):
             send(token, chat_id, report_text(datetime.now(MSK)))
     elif command == "/stop" and chat_id is not None:
         chats.pop(str(chat_id), None)
-        save_json(ROOT / "chats.json", chats)
+        save_json(STATE / "chats.json", chats)
         send(token, chat_id, "В этот чат отчёты больше не присылаю.")
 
 
@@ -150,40 +152,79 @@ def due(state, now):
     return state.get("sent") != stamp
 
 
-def main():
-    token = load_token()
-    me = call(token, "getMe")
-    chats = load_json(ROOT / "chats.json", {})
-    state = load_json(ROOT / "state.json", {})
+def deliver(token, chats, state, now, force):
+    if not chats:
+        print("Чатов пока нет: добавьте бота в чат и напишите /start.", flush=True)
+        return
+    if not force and not due(state, now):
+        if now.hour not in REPORT_HOURS:
+            print("Сейчас не время отчёта.", flush=True)
+        else:
+            print("В этот час отчёт уже уходил.", flush=True)
+        return
+    text = report_text(now)
+    for chat_id in list(chats):
+        try:
+            send(token, chat_id, text)
+        except RuntimeError as exc:
+            print(chat_id, exc, flush=True)
+    state["sent"] = now.strftime("%Y-%m-%d-%H")
+    save_json(STATE / "state.json", state)
+
+
+def remember_chat():
+    extra = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not extra:
+        return
+    chats = load_json(STATE / "chats.json", {})
+    register(chats, extra)
+
+
+def take_updates(token, state, chats, timeout):
     offset = int(state.get("offset") or 0)
+    updates = call(token, "getUpdates", {"offset": offset, "timeout": timeout}, timeout=timeout + 15)
+    for update in updates:
+        state["offset"] = update["update_id"] + 1
+        try:
+            handle(token, update, chats)
+        except RuntimeError as exc:
+            print(exc, flush=True)
+    if updates:
+        save_json(STATE / "state.json", state)
+    return chats
+
+
+def main():
+    import sys
+    once = "--once" in sys.argv
+    force = "--now" in sys.argv or os.environ.get("MARFA_FORCE") == "1"
+    try:
+        token = load_token()
+    except SystemExit:
+        if once:
+            print("Секрет TELEGRAM_BOT_TOKEN ещё не задан.", flush=True)
+            return
+        raise
+    me = call(token, "getMe")
+    remember_chat()
+    chats = load_json(STATE / "chats.json", {})
+    state = load_json(STATE / "state.json", {})
     print(f"На связи @{me.get('username')}. Чатов: {len(chats)}.", flush=True)
+    if once:
+        chats = take_updates(token, state, chats, 0)
+        deliver(token, chats, state, datetime.now(MSK), force)
+        return
     while True:
         now = datetime.now(MSK)
         if chats and due(state, now):
-            text = report_text(now)
-            for chat_id in list(chats):
-                try:
-                    send(token, chat_id, text)
-                except RuntimeError as exc:
-                    print(chat_id, exc, flush=True)
-            state["sent"] = now.strftime("%Y-%m-%d-%H")
-            save_json(ROOT / "state.json", state)
+            deliver(token, chats, state, now, True)
         try:
-            updates = call(token, "getUpdates", {"offset": offset, "timeout": 25}, timeout=40)
+            chats = take_updates(token, state, chats, 25)
         except RuntimeError as exc:
             print(exc, flush=True)
             time.sleep(5)
-            continue
-        for update in updates:
-            offset = update["update_id"] + 1
-            state["offset"] = offset
-            try:
-                handle(token, update, chats)
-            except RuntimeError as exc:
-                print(exc, flush=True)
-        if updates:
-            save_json(ROOT / "state.json", state)
 
 
 if __name__ == "__main__":
     main()
+

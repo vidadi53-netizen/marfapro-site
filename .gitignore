@@ -2,3 +2,4 @@ bot/.env
 bot/chats.json
 bot/state.json
 bot/hour.json
+bot/runtime
