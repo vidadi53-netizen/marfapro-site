@@ -18,8 +18,9 @@
 <meta name="theme-color" content="#17110d">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" as="image" href="/static/img/shakshuka-640.webp" imagesrcset="/static/img/shakshuka-640.webp 640w, /static/img/shakshuka-360.webp 360w" imagesizes="(max-width: 56rem) 60vw, 34vw" fetchpriority="high">
 <link rel="preload" href="/static/fonts/Forum-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/static/fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/GolosText-cyrillic.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low">
 <link rel="stylesheet" href="/static/fonts/fonts.css">
 <link rel="stylesheet" href="/static/site.css?v=20261222">
 <script>try { const t = localStorage.getItem('marfa-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
@@ -67,9 +68,9 @@
         <figure><img src="/static/img/shakshuka-640.webp" srcset="/static/img/shakshuka-640.webp 640w, /static/img/shakshuka-360.webp 360w" sizes="(max-width: 56rem) 60vw, 34vw"
           alt="Шакшука" fetchpriority="high" width="640" height="800"></figure>
         <figure><img src="/static/img/olenina-640.webp" srcset="/static/img/olenina-640.webp 640w, /static/img/olenina-360.webp 360w" sizes="(max-width: 56rem) 60vw, 34vw"
-          alt="Бутерброд с олениной"  width="640" height="800"></figure>
+          alt="Бутерброд с олениной" width="640" height="800" loading="lazy" decoding="async"></figure>
         <figure><img src="/static/img/sudak-fasol-640.webp" srcset="/static/img/sudak-fasol-640.webp 640w, /static/img/sudak-fasol-360.webp 360w" sizes="(max-width: 56rem) 60vw, 34vw"
-          alt="Судак с фасолью"  width="640" height="800"></figure>
+          alt="Судак с фасолью" width="640" height="800" loading="lazy" decoding="async"></figure>
       </div>
     </div>
   </section>
