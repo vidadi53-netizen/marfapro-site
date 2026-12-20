@@ -1,30 +1,100 @@
-// Бронирование стола: дата → гости → время → стол на схеме → контакты → заявка (bot/booking_web.py)
+// Бронь без сервера Beget: свободные столы считаются здесь, заявка уходит в ресторан сообщением.
 (function () {
+  const KEY = 'marfa-bookings';
+  const DURATION = 120;
+  const TABLES = [
+    { id: '1', name: '1', x: 48, y: 46, w: 104, h: 90, seats_min: 1, seats_max: 2, shape: 'round' },
+    { id: '2', name: '2', x: 188, y: 46, w: 104, h: 90, seats_min: 1, seats_max: 2, shape: 'round' },
+    { id: '3', name: '3', x: 332, y: 40, w: 156, h: 102, seats_min: 1, seats_max: 4, shape: 'rect' },
+    { id: '4', name: '4', x: 524, y: 40, w: 156, h: 102, seats_min: 1, seats_max: 4, shape: 'rect' },
+    { id: '5', name: '5', x: 48, y: 210, w: 168, h: 112, seats_min: 1, seats_max: 4, shape: 'rect' },
+    { id: '6', name: '6', x: 252, y: 200, w: 210, h: 124, seats_min: 1, seats_max: 6, shape: 'rect' },
+    { id: '7', name: '7', x: 498, y: 210, w: 182, h: 112, seats_min: 1, seats_max: 4, shape: 'rect' },
+    { id: '8', name: '8', x: 48, y: 392, w: 230, h: 124, seats_min: 1, seats_max: 6, shape: 'rect' },
+    { id: '9', name: '9', x: 314, y: 382, w: 250, h: 134, seats_min: 1, seats_max: 8, shape: 'rect' },
+    { id: '10', name: '10', x: 600, y: 404, w: 104, h: 96, seats_min: 1, seats_max: 2, shape: 'round' },
+  ];
   const form = document.getElementById('bk-form');
   if (!form) return;
   const $ = (id) => document.getElementById(id);
   const change = form.dataset.change || '';
   const maxGuests = +$('guests').dataset.max;
-  const st = { date: form.querySelector('.bk-day').dataset.date, guests: +$('guests').value, time: null, table: null, data: null };
   const NS = 'http://www.w3.org/2000/svg';
+  const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+
+  function moscowToday() {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const g = (t) => +p.find((x) => x.type === t).value;
+    return new Date(g('year'), g('month') - 1, g('day'));
+  }
+  function isoOf(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function moscowMinutes() {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    const g = (t) => +p.find((x) => x.type === t).value;
+    return g('hour') * 60 + g('minute');
+  }
+  const today = moscowToday();
+  const daysBox = document.getElementById('days');
+  if (daysBox && !daysBox.children.length) {
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(today); d.setDate(d.getDate() + i);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'bk-day'; b.dataset.date = isoOf(d);
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(i === 0));
+      b.innerHTML = '<small>' + WD[d.getDay()] + '</small><b>' + d.getDate() + '</b>';
+      daysBox.appendChild(b);
+    }
+  }
+
+  const st = { date: form.querySelector('.bk-day').dataset.date, guests: +$('guests').value, time: null, table: null, data: null };
   let req = 0;
   let autoNext = false;
 
   const plural = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? ' гость' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' гостя' : ' гостей');
   const dateLabel = (iso) => new Date(iso + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+  const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const overlap = (a, b) => mins(a) < mins(b) + DURATION && mins(b) < mins(a) + DURATION;
+  function readStore() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function writeStore(rows) { localStorage.setItem(KEY, JSON.stringify(rows)); }
+  window.marfaBookings = { KEY, read: readStore, write: writeStore, TABLES };
+
+  function localSlots(date, guests) {
+    const rows = readStore().filter((b) => b.date === date && !['cancelled', 'declined'].includes(b.status));
+    const nowMin = moscowMinutes();
+    const isToday = date === isoOf(today);
+    const slots = [];
+    for (let m = 11 * 60; m <= 22 * 60; m += 30) {
+      const time = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+      const past = isToday && m <= nowMin + 30;
+      const free = past ? [] : TABLES.filter((t) => guests >= t.seats_min && guests <= t.seats_max && !rows.some((b) => b.table_id === t.id && overlap(b.time, time))).map((t) => t.id);
+      slots.push({ time, free });
+    }
+    return { duration: DURATION, tables: TABLES, slots };
+  }
+
+  function messageText(body, tableName) {
+    const when = new Date(body.date + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    return [
+      'Бронь «Марфа»',
+      'Дата: ' + body.date,
+      'Когда: ' + when + ', ' + body.time,
+      'Гости: ' + body.guests,
+      'Стол: ' + (tableName ? '№' + tableName : 'любой свободный'),
+      'Имя: ' + body.name,
+      'Телефон: ' + body.phone,
+      body.comment ? 'Комментарий: ' + body.comment : '',
+    ].filter(Boolean).join('\n');
+  }
 
   async function load() {
     const my = ++req;
     $('slots').innerHTML = '<p class="muted">Загружаем свободное время…</p>';
     try {
-      const q = new URLSearchParams({ date: st.date, guests: st.guests });
-      if (change) q.set('change', change);
-      const r = await fetch('/api/booking/slots?' + q, { cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status);
-      const data = await r.json();
+      const data = localSlots(st.date, st.guests);
       if (my !== req) return;
       st.data = data;
-      // Сегодня поздно вечером мест уже нет — сразу показываем завтра
       if (!autoNext && !data.slots.some((s) => s.free.length)) {
         autoNext = true;
         const days = [...form.querySelectorAll('.bk-day')];
@@ -47,7 +117,6 @@
     $('g-minus').disabled = st.guests <= 1;
     $('g-plus').disabled = st.guests >= maxGuests;
     $('dur').textContent = d ? '· бронь на ' + (d.duration % 60 ? (d.duration / 60).toFixed(1).replace('.', ',') : d.duration / 60) + ' ч' : '';
-    // время
     const box = $('slots');
     box.replaceChildren();
     if (d && !d.slots.length) box.innerHTML = '<p class="muted">На этот день онлайн-бронь уже закрыта. Выберите другой день или позвоните.</p>';
@@ -62,7 +131,6 @@
       box.appendChild(b);
     });
     drawFloor();
-    // итог
     $('s-date').textContent = dateLabel(st.date);
     $('s-time').textContent = st.time || '—';
     $('s-guests').textContent = plural(st.guests);
@@ -85,9 +153,8 @@
       const cls = !fits ? 'small' : !free ? 'busy' : st.table === t.id ? 'sel' : 'free';
       const g = document.createElementNS(NS, 'g');
       g.setAttribute('class', 'tb ' + cls);
-      const label = `Стол ${t.name}, до ${t.seats_max} мест, ${cls === 'small' ? 'не подходит по размеру' : cls === 'busy' ? 'занят' : 'свободен'}`;
+      const label = 'Стол ' + t.name + ', до ' + t.seats_max + ' мест, ' + (cls === 'small' ? 'не подходит по размеру' : cls === 'busy' ? 'занят' : 'свободен');
       g.setAttribute('aria-label', label);
-      // стулья вокруг стола
       const chair = (x, y, w, h) => { const r = document.createElementNS(NS, 'rect'); Object.entries({ x, y, width: w, height: h, rx: 4, class: 'chair' }).forEach(([k, v]) => r.setAttribute(k, v)); g.appendChild(r); };
       const cw = 22, ch = 9, gap = 5;
       const perSide = Math.max(1, Math.round(t.h / 75));
@@ -132,7 +199,7 @@
   $('g-minus').addEventListener('click', () => { if (st.guests > 1) { st.guests--; load(); } });
   $('g-plus').addEventListener('click', () => { if (st.guests < maxGuests) { st.guests++; load(); } });
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
     const err = $('error');
     err.hidden = true;
@@ -143,22 +210,19 @@
       const miss = !body.name ? 'Укажите имя.' : !body.phone ? 'Укажите телефон.' : !body.consent ? 'Отметьте согласие на обработку данных.' : '';
       if (miss) { err.textContent = miss; err.hidden = false; return; }
     }
-    $('submit').disabled = true;
-    try {
-      const r = await fetch('/api/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const j = await r.json();
-      if (!r.ok) { err.textContent = j.error || 'Не получилось отправить заявку.'; err.hidden = false; $('submit').disabled = false; load(); return; }
-      form.hidden = true;
-      $('done').hidden = false;
-      $('done-title').textContent = change ? 'Перенос ждёт подтверждения' : 'Ждёт подтверждения';
-      $('done-text').textContent = `${j.when[0].toUpperCase() + j.when.slice(1)}, ${j.guests}${j.table ? ', стол №' + j.table : ''}. Администратор подтвердит бронь в ближайшее время.`;
-      $('done-tg').href = j.telegram;
-      $('done-tg').hidden = !!j.tg_connected;
-      $('done-manage').href = j.manage;
-      $('done').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch (x) {
-      err.textContent = 'Нет связи с сайтом. Проверьте интернет или позвоните нам.'; err.hidden = false; $('submit').disabled = false;
-    }
+    if (body.website) { form.hidden = true; $('done').hidden = false; return; }
+    const table = st.data.tables.find((x) => x.id === st.table);
+    const text = messageText(body, table && table.name);
+    const row = { id: Date.now().toString(36), date: body.date, time: body.time, guests: body.guests, table_id: body.table_id, table: table ? table.name : '', name: body.name, phone: body.phone, comment: body.comment || '', status: 'pending', created: new Date().toISOString() };
+    const rows = readStore(); rows.push(row); writeStore(rows);
+    const when = new Date(body.date + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + body.time;
+    form.hidden = true;
+    $('done').hidden = false;
+    $('done-title').textContent = 'Заявка готова';
+    $('done-text').textContent = when[0].toUpperCase() + when.slice(1) + ', ' + plural(body.guests) + (table ? ', стол №' + table.name : '') + '. Отправьте сообщение в ресторан — стол удерживается после подтверждения.';
+    $('done-tg').href = 'https://t.me/share/url?url=' + encodeURIComponent('https://marfapro.ru/booking/') + '&text=' + encodeURIComponent(text);
+    $('done-manage').href = 'sms:+79806593939?body=' + encodeURIComponent(text);
+    $('done').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   load();

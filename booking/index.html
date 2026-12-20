@@ -46,13 +46,71 @@
     <a href="/#contacts">Контакты</a>
   </nav>
 </header>
-<main class="wrap page"><div style="max-width:640px;padding:32px 0 56px;display:grid;gap:18px;justify-items:start">
-<h1 style="margin:0">Бронь стола</h1>
-<p style="font-size:1.15em;margin:0">Онлайн-бронирование временно не работает. Забронировать стол можно по телефону — ответим и всё запишем.</p>
-<a class="btn btn-brand" href="tel:+79806593939" style="min-height:52px;margin-block:6px">Позвонить +7 (980) 659-39-39</a>
-<p style="margin:0;color:var(--muted)">Ежедневно 11:00–00:00 · Переславль-Залесский, Кузнечная ул., 39</p>
-<p style="margin:0;display:flex;gap:10px;flex-wrap:wrap"><a class="btn btn-line" href="/menu/">Посмотреть меню</a><a class="btn btn-line" href="/">На главную</a></p>
-</div></main>
+<main>
+  <section class="section wrap">
+    <form id="bk-form" class="bk-grid">
+      <div class="bk-main">
+        <div class="bk-head">
+          <p class="eyebrow">Бесплатно · 2 часа</p>
+          <h1>Бронь стола</h1>
+          <p>Выберите день, время и стол. Заявку нужно отправить в ресторан — администратор подтвердит её. Больше 8 гостей просим звонить.</p>
+        </div>
+        <div class="bk-card">
+          <div class="bk-row">
+            <h2>Когда</h2>
+            <span id="dur" class="muted"></span>
+          </div>
+          <div class="bk-days" id="days" role="radiogroup" aria-label="Дата"></div>
+          <div class="bk-row">
+            <span class="bk-label">Гости</span>
+            <div class="bk-stepper">
+              <button type="button" id="g-minus" aria-label="Меньше гостей">−</button>
+              <output id="g-out">2 гостя</output>
+              <button type="button" id="g-plus" aria-label="Больше гостей">+</button>
+            </div>
+          </div>
+          <input type="hidden" id="guests" value="2" data-max="8">
+          <div id="slots" class="bk-slots" role="radiogroup" aria-label="Время"></div>
+        </div>
+        <div class="bk-card">
+          <div class="bk-row"><h2>Стол</h2><p id="table-hint" class="bk-small muted">Можно не выбирать — подберём свободный.</p></div>
+          <div class="bk-legend"><span><i class="lg-free"></i>свободен</span><span><i class="lg-busy"></i>занят</span><span><i class="lg-small"></i>мал</span></div>
+          <svg id="floor" class="bk-floor" viewBox="0 0 800 600" role="img" aria-label="Схема зала"></svg>
+        </div>
+        <div class="bk-card">
+          <h2>Контакты</h2>
+          <div class="bk-two">
+            <label class="bk-field">Имя<input id="name" name="name" autocomplete="name" required></label>
+            <label class="bk-field">Телефон<input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required></label>
+          </div>
+          <label class="bk-field">Комментарий<textarea id="comment" name="comment" rows="2" placeholder="Детский стул, день рождения, собака"></textarea></label>
+          <label class="bk-hp">Сайт<input id="website" name="website" tabindex="-1" autocomplete="off"></label>
+          <label class="bk-check"><input id="consent" type="checkbox" required><span>Согласен на <a href="/consent/">обработку данных</a> для брони. Подробнее в <a href="/privacy/">политике</a>.</span></label>
+          <p id="error" class="bk-error" hidden></p>
+        </div>
+      </div>
+      <aside class="bk-card bk-summary">
+        <p class="eyebrow">Заявка</p>
+        <dl>
+          <dt>Дата</dt><dd id="s-date">—</dd>
+          <dt>Время</dt><dd id="s-time">—</dd>
+          <dt>Гости</dt><dd id="s-guests">2 гостя</dd>
+          <dt>Стол</dt><dd id="s-table">подберём</dd>
+        </dl>
+        <button type="submit" class="btn btn-brand bk-submit" id="submit" disabled>Отправить заявку</button>
+        <p class="bk-small muted">Или сразу <a href="tel:+79806593939">+7 (980) 659-39-39</a></p>
+      </aside>
+    </form>
+    <div id="done" class="bk-card bk-done" hidden>
+      <h2 id="done-title">Заявка готова</h2>
+      <p id="done-text"></p>
+      <a id="done-tg" class="btn btn-brand" href="https://t.me/share/url">Отправить в Telegram</a>
+      <a id="done-manage" class="btn btn-line" href="sms:+79806593939">Отправить смс в ресторан</a>
+      <a class="btn btn-line" href="tel:+79806593939">Позвонить</a>
+    </div>
+  </section>
+</main>
+<script src="/static/booking.js"></script>
 <script>
   // Светлая / тёмная тема: выбор хранится на устройстве (общий с кабинетом), без выбора — как в системе
   (function () {
@@ -120,7 +178,7 @@
 </script>
 <footer class="foot">
   <div class="wrap">
-    <span class="foot-brand"><img src="/static/img/logo-restoran-brand-96.png" alt="Ресторан Марфа" width="124" height="28" loading="lazy">© 2026 Марфа</span>
+    <a class="lk-corner" href="/k/">Отчёт</a><span class="foot-brand"><img src="/static/img/logo-restoran-brand-96.png" alt="Ресторан Марфа" width="124" height="28" loading="lazy">© 2026 Марфа</span>
     <nav aria-label="Ссылки">
 <a href="/zavtraki/">Завтраки</a><a href="/kuhnya/">Кухня</a><a href="/dlya-gostey/">С детьми и собакой</a><a href="https://t.me/marfa_pz" rel="noopener" target="_blank">Telegram</a><a href="https://vk.ru/marfa_pz" rel="noopener" target="_blank">VK</a>      <a href="/privacy/">Политика конфиденциальности</a>
     </nav>
