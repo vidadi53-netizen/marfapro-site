@@ -49,7 +49,7 @@ p { margin: 0; }
 .top .wrap { display: flex; align-items: center; gap: 20px; min-height: 64px; }
 .logo { display: inline-flex; align-items: center; flex: none; }
 .logo img { height: 40px; width: auto; }
-@media (max-width: 26rem) { .logo img { height: 30px; } }
+@media (max-width: 36rem) { .logo img { height: 30px; } }
 .nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
 .nav a { color: var(--ink-muted); text-decoration: none; }
 .nav a:hover, .nav a[aria-current="page"] { color: var(--ink-fg); }
@@ -381,7 +381,8 @@ p { margin: 0; }
 }
 @media (max-width: 21rem) { .top #theme-btn { display: none; } .hero .wrap .actions { grid-template-columns: 1fr; } }
 .b-short { display: none; }
-@media (max-width: 26rem) {
+/* Крупные телефоны (до 576px): длинная подпись «Забронировать стол» не влезает рядом с логотипом */
+@media (max-width: 36rem) {
   .top .wrap { gap: 10px; }
   .theme-btn { width: 36px; height: 36px; }
   .top .btn { padding: 0 14px; }
