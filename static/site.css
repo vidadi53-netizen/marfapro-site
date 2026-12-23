@@ -317,7 +317,17 @@ p { margin: 0; }
 .season-card {
   position: relative; overflow: hidden; display: grid; grid-template-columns: 1.3fr .7fr;
   background: #6d1730; color: #fbf3ea; border-radius: 18px;
+  animation: season-in .7s cubic-bezier(.2, .7, .2, 1) both;
 }
+@keyframes season-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.season-list li { animation: season-in .5s cubic-bezier(.2, .7, .2, 1) both; }
+.season-list li:nth-child(1) { animation-delay: .22s; }
+.season-list li:nth-child(2) { animation-delay: .32s; }
+.season-list li:nth-child(3) { animation-delay: .42s; }
+.season-list li:nth-child(4) { animation-delay: .52s; }
 .season-card::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background:
