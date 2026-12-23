@@ -312,6 +312,38 @@ p { margin: 0; }
   .menu-ico .mi { width: 22px; height: 22px; }
 }
 
+/* Сезонное предложение: бордовая карточка, отдельно от разделов меню */
+.menu-body .season { padding: 0; background: transparent; border: 0; }
+.season-card {
+  position: relative; overflow: hidden; display: grid; grid-template-columns: 1.3fr .7fr;
+  background: #6d1730; color: #fbf3ea; border-radius: 18px;
+}
+.season-card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255,255,255,.16) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 28% 72%, rgba(255,255,255,.12) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 70% 16%, rgba(255,255,255,.14) 0 1.5px, transparent 2.2px),
+    radial-gradient(circle at 84% 78%, rgba(255,255,255,.1) 0 1px, transparent 1.8px);
+}
+.season-copy { position: relative; padding: 28px 28px 24px; display: grid; align-content: center; gap: 10px; }
+.season-copy .eyebrow { color: #e7c98a; }
+.season-copy h2 { font-size: clamp(32px, 4vw, 48px); color: #fff; }
+.season-lead { max-width: 36ch; color: rgba(251, 243, 234, .82); }
+.season-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 0; }
+.season-list li { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid rgba(251, 243, 234, .18); }
+.season-list li:last-child { border-bottom: 0; }
+.season-list b { font-weight: 500; }
+.season-list span { color: #e7c98a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.season-card figure { margin: 0; min-height: 100%; }
+.season-card img { width: 100%; height: 100%; object-fit: cover; min-height: 280px; }
+@media (max-width: 40rem) {
+  .season-card { grid-template-columns: 1fr; }
+  .season-copy { padding: 22px 18px 8px; order: 2; }
+  .season-card figure { order: 1; }
+  .season-card img { min-height: 0; max-height: 220px; }
+}
+
 /* Кнопка темы в шапке: в тёмной теме показываем солнце (переключить на светлую), в светлой — луну */
 .theme-btn { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%;
   border: 1px solid var(--ink-line); background: transparent; color: var(--ink-fg); cursor: pointer; }
