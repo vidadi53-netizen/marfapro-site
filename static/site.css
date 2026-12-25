@@ -145,10 +145,12 @@ p { margin: 0; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); }
 .crumbs a { color: inherit; text-decoration: none; }
 .crumbs a:hover { color: var(--ink-fg); }
-.menu-head { background: var(--ink); color: var(--ink-fg); }
-.menu-head .wrap { padding-block: 36px 30px; display: grid; gap: 10px; }
+.menu-head .crumbs { color: var(--muted); }
+.menu-head .crumbs a:hover { color: var(--fg); }
+.menu-head { background: transparent; color: var(--fg); }
+.menu-head .wrap { padding-block: 22px 6px; display: grid; gap: 8px; }
 .menu-head h1 { font-size: clamp(40px, 6vw, 64px); }
-.menu-head p { color: var(--ink-muted); }
+.menu-head p { color: var(--muted); }
 .cats { position: sticky; top: calc(64px + env(safe-area-inset-top, 0px)); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
 .cats .wrap { display: flex; gap: 6px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; }
 .cats .wrap::-webkit-scrollbar { display: none; }
