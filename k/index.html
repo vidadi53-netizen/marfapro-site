@@ -10,8 +10,8 @@
 <meta name="theme-color" content="#17110d">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="stylesheet" href="/static/fonts/fonts.css">
-<link rel="stylesheet" href="/static/site.css?v=20261223c">
-<script>try { const t = localStorage.getItem('marfa-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="stylesheet" href="/static/site.css?v=20261225">
+<script>try { const t = localStorage.getItem('marfa-theme'); if (t) document.documentElement.dataset.theme = t; const meta = document.querySelector('meta[name="theme-color"]'); if (meta && (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches))) meta.content = '#13100d'; } catch (e) {}</script>
 </head>
 <body>
 <header class="top">
@@ -234,7 +234,7 @@
   if (!btn) return;
   const sys = matchMedia('(prefers-color-scheme: dark)');
   const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : sys.matches;
-  const sync = () => { btn.classList.toggle('is-dark', dark()); btn.setAttribute('aria-pressed', String(dark())); };
+  const sync = () => { btn.classList.toggle('is-dark', dark()); btn.setAttribute('aria-pressed', String(dark())); const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = dark() ? '#13100d' : '#17110d'; };
   btn.addEventListener('click', () => {
     const t = dark() ? 'light' : 'dark';
     root.dataset.theme = t;
